@@ -1,0 +1,74 @@
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hassal-app
+    working_dir: /var/www/html
+    volumes:
+      - ./hassal-backend-temp:/var/www/html
+      - laravel_vendor:/var/www/html/vendor
+    env_file:
+      - ./hassal-backend-temp/.env
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: hassal
+      DB_USERNAME: hassal
+      DB_PASSWORD: hassal_dev_password
+    command: >
+      sh -lc "composer install --no-interaction --prefer-dist &&
+      exec php-fpm"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - hassal-network
+
+  nginx:
+    image: nginx:1.28-alpine
+    container_name: hassal-nginx
+    ports:
+      - "8081:80"
+    volumes:
+      - ./hassal-backend-temp:/var/www/html:ro
+      - laravel_vendor:/var/www/html/vendor:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - hassal-network
+
+  mysql:
+    image: mysql:8.4
+    container_name: hassal-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: hassal
+      MYSQL_USER: hassal
+      MYSQL_PASSWORD: hassal_dev_password
+      MYSQL_ROOT_PASSWORD: hassal_root_dev_password
+    ports:
+      - "3307:3306"
+    volumes:
+      - hassal_mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h 127.0.0.1 -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - hassal-network
+
+networks:
+  hassal-network:
+    driver: bridge
+
+volumes:
+  hassal_mysql_data:
+  laravel_vendor:
