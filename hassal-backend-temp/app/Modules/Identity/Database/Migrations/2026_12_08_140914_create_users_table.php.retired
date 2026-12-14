@@ -1,0 +1,39 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->char('publice_id', 26)->unique();
+            $table->string('name');
+            $table->string('email')->nullable()->unique();
+            $table->string('phone_e164', 20)->nullable();
+            $table->string('password_hash',255);
+            $table->string('status', 30);
+            $table->decimal('verified_at',6)->nullable();
+            $table->decimal('last_login_at',6)->nullable();
+            $table->decimal('created_at',6);
+            $table->decimal('updated_at',6);
+
+
+            $table->timestamps();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('users');
+    }
+};

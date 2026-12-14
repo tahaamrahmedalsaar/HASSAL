@@ -7,9 +7,12 @@
     <testsuites>
         <testsuite name="Unit">
             <directory>tests/Unit</directory>
+            <directory>app/Modules/Identity/Tests/Unit</directory>
         </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
+            <directory>app/Modules/Identity/Tests/Feature</directory>
+            <directory>app/Modules/Shared/Tests/Feature</directory>
         </testsuite>
     </testsuites>
     <source>
@@ -23,9 +26,9 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
-        <env name="DB_URL" value=""/>
+        <env name="DB_CONNECTION" value="mysql" force="true"/>
+        <env name="IDEMPOTENCY_HASH_KEY" value="test-idempotency-key-that-is-long-enough" force="true"/>
+        <env name="IDENTITY_CHALLENGE_HASH_KEY" value="test-identity-challenge-key-that-is-long-enough" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

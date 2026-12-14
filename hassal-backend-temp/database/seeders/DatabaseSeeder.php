@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
+use App\Modules\Identity\Database\Seeders\IdentityDemoSeeder;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -11,15 +11,13 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Delegate seed execution to the modules that own the seeded data.
+     * يفوض تشغيل البذور إلى الوحدات المالكة للبيانات التي ستتم إضافتها.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // Keep this Laravel entry point as an orchestrator; module-specific seed data stays inside its module.
+        // نبقي نقطة Laravel هذه منسقاً للتشغيل، وتظل بيانات كل نظام داخل وحدته الخاصة.
+        $this->call(IdentityDemoSeeder::class);
     }
 }
