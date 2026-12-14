@@ -1,0 +1,627 @@
+openapi: 3.1.0
+info:
+  title: HASSAL Identity API
+  version: 1.9.0
+  description: >-
+    واجهات Identity للإصدار الأول: التسجيل والتحقق وإعادة الإرسال وتسجيل الدخول والخروج
+    وقراءة المستخدم الحالي. لا تكشف نتائج المصادقة والتسجيل ما إذا كان الحساب موجوداً،
+    وتدعم واجهات المصادقة Personal Access Tokens عبر Sanctum.
+servers:
+  - url: /api/v1
+tags:
+  - name: Identity Authentication
+paths:
+  /me/contacts:
+    post:
+      tags: [Identity Authentication]
+      operationId: addIdentityContact
+      summary: Add a secondary contact for the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddUserContactRequest'
+      responses:
+        '202':
+          description: Contact accepted for verification or already recorded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/InvalidIdempotencyKey'
+        '409':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /me/contacts/{contact}:
+    patch:
+      tags: [Identity Authentication]
+      operationId: changeIdentityContact
+      summary: Change a secondary contact value
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ContactId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeUserContactRequest'
+      responses:
+        '200':
+          description: Contact changed and requires verification.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/InvalidIdempotencyKey'
+        '409':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    delete:
+      tags: [Identity Authentication]
+      operationId: deleteIdentityContact
+      summary: Delete a secondary contact
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ContactId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Secondary contact deleted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/InvalidIdempotencyKey'
+        '409':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /me/contacts/{contact}/verify:
+    post:
+      tags: [Identity Authentication]
+      operationId: verifyChangedIdentityContact
+      summary: Verify a changed or added secondary contact
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ContactId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyChangedContactRequest'
+      responses:
+        '200':
+          description: Contact verified.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /me/contacts/{contact}/make-primary:
+    post:
+      tags: [Identity Authentication]
+      operationId: makeIdentityContactPrimary
+      summary: Set a verified secondary contact as primary
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ContactId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Primary contact synchronized in users and user_contacts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/InvalidIdempotencyKey'
+        '409':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /auth/forgot-password:
+    post:
+      tags: [Identity Authentication]
+      operationId: requestIdentityPasswordReset
+      summary: Request a password reset challenge
+      description: Always returns a generic accepted response without confirming account existence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '202':
+          description: Generic response independent of account existence.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /auth/reset-password:
+    post:
+      tags: [Identity Authentication]
+      operationId: resetIdentityPassword
+      summary: Reset a password with a valid challenge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          description: Password changed and all PATs revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '422':
+          description: Validation failed or reset challenge is invalid, expired, consumed, or exhausted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /auth/change-password:
+    post:
+      tags: [Identity Authentication]
+      operationId: changeIdentityPassword
+      summary: Change password for the authenticated account
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Password changed and all PATs revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401':
+          description: Missing or invalid bearer token.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /auth/logout:
+    post:
+      tags: [Identity Authentication]
+      operationId: logoutIdentityUser
+      summary: Revoke the current Sanctum personal access token
+      description: >
+        Revokes only the bearer PAT attached to this request.
+        Other PATs belonging to the same account remain valid.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The current bearer token was revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401':
+          description: Missing, invalid, expired, or account-ineligible bearer token.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /me:
+    get:
+      tags: [Identity Authentication]
+      operationId: getAuthenticatedIdentityUser
+      summary: Get the currently authenticated Identity user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Public fields for the Sanctum-authenticated account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Missing, invalid, expired, or account-ineligible token.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    patch:
+      tags: [Identity Authentication]
+      operationId: updateIdentityProfile
+      summary: Update the authenticated user's public profile name
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: The public profile was updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Missing, invalid, expired, or account-ineligible bearer token.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /auth/login:
+    post:
+      tags: [Identity Authentication]
+      operationId: loginIdentityUser
+      summary: Authenticate an eligible Identity user
+      description: >
+        Returns a Sanctum personal access token once for an active, verified account.
+        Login failures use the same generic response. The endpoint is limited by source IP
+        and normalized identifier, with five attempts per minute per limit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authentication succeeded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '401':
+          description: Credentials are invalid or the account is not eligible.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /auth/register:
+    post:
+      tags: [Identity Authentication]
+      operationId: registerIdentityAccount
+      summary: Register an account and request contact verification
+      description: Creates a pending account when eligible. Reuse the same Idempotency-Key only for the same logical request.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '202':
+          description: Generic accepted response that does not confirm account existence.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenericAccepted' }
+        '400':
+          description: Idempotency-Key is missing or malformed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: The key was reused with a different request payload, or the request is still processing.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: Registration could not be completed; retry with a new Idempotency-Key.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /auth/verify-contact:
+    post:
+      tags: [Identity Authentication]
+      operationId: verifyIdentityContact
+      summary: Verify an email address or Yemeni mobile number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyContactRequest'
+      responses:
+        '200':
+          description: Contact ownership was verified.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '422':
+          description: Request validation failed or the code cannot be used.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /auth/resend-challenge:
+    post:
+      tags: [Identity Authentication]
+      operationId: resendIdentityChallenge
+      summary: Request another contact verification challenge
+      description: The same 202 body is returned for existing and unknown contacts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendChallengeRequest'
+      responses:
+        '202':
+          description: Generic accepted response independent of account existence.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenericAccepted' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+components:
+  parameters:
+    ContactId:
+      name: contact
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: Internal contact id; ownership is checked by the server.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: 16–100 visible ASCII characters; reuse only with the same request payload.
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 100
+        pattern: '^[\x21-\x7E]{16,100}$'
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum PAT
+  schemas:
+    AddUserContactRequest:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          type: string
+          maxLength: 512
+    ChangeUserContactRequest:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          type: string
+          maxLength: 512
+    VerifyChangedContactRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+    UpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+    ForgotPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [identifier]
+      properties:
+        identifier:
+          type: string
+          maxLength: 512
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [identifier, code, password, password_confirmation]
+      properties:
+        identifier:
+          type: string
+          maxLength: 512
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+        password:
+          type: string
+          minLength: 12
+          maxLength: 72
+          format: password
+        password_confirmation:
+          type: string
+          maxLength: 72
+          format: password
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [current_password, password, password_confirmation]
+      properties:
+        current_password:
+          type: string
+          maxLength: 72
+          format: password
+        password:
+          type: string
+          minLength: 12
+          maxLength: 72
+          format: password
+        password_confirmation:
+          type: string
+          maxLength: 72
+          format: password
+    UserProfile:
+      type: object
+      required: [public_id, name, status]
+      additionalProperties: false
+      properties:
+        public_id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email, nullable: true }
+        phone_e164: { type: string, nullable: true }
+        status: { type: string, enum: [ACTIVE, PENDING_VERIFICATION, SUSPENDED, CLOSED] }
+        verified_at: { type: string, format: date-time, nullable: true }
+        last_login_at: { type: string, format: date-time, nullable: true }
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [identifier, password]
+      properties:
+        identifier:
+          type: string
+          maxLength: 512
+        password:
+          type: string
+          maxLength: 72
+    LoginResponse:
+      type: object
+      required: [message, access_token, token_type, user]
+      properties:
+        message: { type: string }
+        access_token: { type: string, description: One-time Sanctum plaintext token }
+        token_type: { type: string, enum: [Bearer] }
+        user:
+          type: object
+          required: [public_id, name, status]
+          properties:
+            public_id: { type: string }
+            name: { type: string }
+            email: { type: string, format: email, nullable: true }
+            phone_e164: { type: string, nullable: true }
+            status: { type: string, enum: [PENDING_VERIFICATION, ACTIVE, SUSPENDED, CLOSED] }
+            verified_at: { type: string, format: date-time, nullable: true }
+            last_login_at: { type: string, format: date-time, nullable: true }
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [name, password, password_confirmation]
+      properties:
+        name: { type: string, maxLength: 150 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 512, description: Yemeni mobile input normalized by Identity }
+        password: { type: string, minLength: 12, maxLength: 72, format: password }
+        password_confirmation: { type: string, maxLength: 72, format: password }
+      oneOf:
+        - required: [email]
+          not: { required: [phone] }
+        - required: [phone]
+          not: { required: [email] }
+    VerifyContactRequest:
+      type: object
+      additionalProperties: false
+      required: [contact, code]
+      properties:
+        contact: { type: string, maxLength: 512 }
+        code: { type: string, pattern: '^[0-9]{6}$' }
+    ResendChallengeRequest:
+      type: object
+      additionalProperties: false
+      required: [contact]
+      properties:
+        contact: { type: string, maxLength: 512 }
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    GenericAccepted:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        code: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+  responses:
+    ValidationError:
+      description: One or more request fields failed validation.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Request limit exceeded. Retry after the indicated delay.
+      headers:
+        Retry-After:
+          description: Seconds before the client may retry.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/GenericAccepted' }
